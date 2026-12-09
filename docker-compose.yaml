@@ -1,0 +1,76 @@
+# Settings shared by the API and the worker.
+x-app-environment: &app-environment
+  ConnectionStrings__Database: "Server=db;Port=3306;Database=bookreviews;User ID=user;Password=password"
+  ConnectionStrings__Redis: "redis:6379"
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Username: user
+  RabbitMq__Password: password
+  # Set to "false" to call the book catalog directly, without Redis.
+  BookCache__Enabled: "true"
+
+x-app-depends-on: &app-depends-on
+  db:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+
+  api:
+    build:
+      context: .
+      dockerfile: src/BookReviews.Api/Dockerfile
+    environment: *app-environment
+    ports:
+      - "8080:8080"
+    depends_on: *app-depends-on
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/BookReviews.Worker/Dockerfile
+    environment: *app-environment
+    depends_on: *app-depends-on
+
+  db:
+    image: mariadb:11.3.2
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: bookreviews
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+    ports:
+      # Set DB_PORT (e.g. in a .env file) if 3306 is already taken on the host.
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13.0-management
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      # Healthy only when the port used by the applications accepts connections ("ping" answers earlier).
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

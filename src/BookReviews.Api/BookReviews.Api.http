@@ -1,0 +1,46 @@
+@BookReviews.Api_HostAddress = http://localhost:8080
+@reviewId = 00000000-0000-0000-0000-000000000000
+
+GET {{BookReviews.Api_HostAddress}}/health
+
+###
+
+GET {{BookReviews.Api_HostAddress}}/book/search?q=dracula
+Accept: application/json
+
+###
+
+GET {{BookReviews.Api_HostAddress}}/book/search?q=harry&page=2
+Accept: application/json
+
+###
+
+POST {{BookReviews.Api_HostAddress}}/review
+Content-Type: application/json
+
+{
+  "id": "OL85892W",
+  "review": "A classic.",
+  "score": 9
+}
+
+###
+
+GET {{BookReviews.Api_HostAddress}}/review/{{reviewId}}
+Accept: application/json
+
+###
+
+PUT {{BookReviews.Api_HostAddress}}/review/{{reviewId}}
+Content-Type: application/json
+
+{
+  "review": "Even better on a second read.",
+  "score": 10
+}
+
+###
+
+DELETE {{BookReviews.Api_HostAddress}}/review/{{reviewId}}
+
+###
